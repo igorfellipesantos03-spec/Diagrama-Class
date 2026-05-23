@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UML Laravel 11 - Sistema de Hackathons Gamificado</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter e Fira Code -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Inter:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F7F4EB;
+            color: #1A1813;
+        }
+
+        .font-code {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* Estilos UML Clássicos */
+        .uml-bg-beige {
+            background-color: #F7F4EB;
+        }
+
+        .uml-bg-card {
+            background-color: #FFFDF0;
+        }
+
+        .uml-border-burgundy {
+            border-color: #5C1D24;
+        }
+
+        .uml-text-burgundy {
+            color: #5C1D24;
+        }
+
+        .uml-bg-header {
+            background-color: #FCF9E5;
+        }
+
+        /* Padrão quadriculado de fundo para dar profundidade ao Canvas */
+        .grid-bg {
+            background-image: radial-gradient(#d5cdb8 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* Barras de rolagem customizadas */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #F4EFE3;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #C4B9A3;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #A69A81;
+        }
+
+        /* Cursor para arraste */
+        .draggable {
+            cursor: grab;
+            user-select: none;
+        }
+
+        .draggable:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+
+<body class="h-screen overflow-hidden w-screen">
+
+    <!-- Main Workspace: Tomando 100% da tela sem barras externas -->
+    <main class="w-full h-full relative overflow-hidden grid-bg" id="canvas-container">
+        <!-- Container móvel (Suporta Arraste e Zoom) -->
+        <div id="diagram-workspace" class="absolute top-0 left-0 w-[5000px] h-[5000px] origin-top-left z-0 select-none">
+            <!-- Containers dos Módulos / Pacotes -->
+            <div id="package-containers"></div>
+            <!-- SVG para conexões dinâmicas de relacionamentos -->
+            <svg id="svg-connections" class="absolute inset-0 w-[5000px] h-[5000px] pointer-events-none z-10">
+                <defs>
+                    <marker id="generalization" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10"
+                        orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#FFFDF0" stroke="#5C1D24" stroke-width="1.5" />
+                    </marker>
+                    <marker id="association" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7"
+                        orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#5C1D24" />
+                    </marker>
+                    <marker id="dependency" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7"
+                        orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 8.5 5 L 0 8.5" fill="none" stroke="#5C1D24" stroke-width="1.5" />
+                    </marker>
+                </defs>
+            </svg>
+            <!-- Nós das Classes -->
+            <div id="class-nodes"></div>
+        </div>
+
+        <!-- Controles Flutuantes e Discretos de Visualização -->
+        <div
+            class="absolute bottom-6 left-6 z-20 flex bg-white/95 backdrop-blur border border-[#E1D9C3] rounded-lg shadow-md p-1.5 space-x-1">
+            <button onclick="changeZoom(0.05)" class="p-2 hover:bg-gray-100 rounded text-gray-700" title="Aproximar">
+                <i data-lucide="zoom-in" class="w-4 h-4"></i>
+            </button>
+            <span id="zoomLabel"
+                class="px-2 flex items-center justify-center text-xs font-bold text-gray-600 min-w-[50px]">50%</span>
+            <button onclick="changeZoom(-0.05)" class="p-2 hover:bg-gray-100 rounded text-gray-700" title="Afastar">
+                <i data-lucide="zoom-out" class="w-4 h-4"></i>
+            </button>
+            <div class="w-[1px] bg-[#E1D9C3]"></div>
+            <button onclick="resetZoomAndPan()" class="p-2 hover:bg-gray-100 rounded text-gray-700"
+                title="Centralizar Visualização">
+                <i data-lucide="maximize" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </main>
+
+    <script>
+        // Estrutura completa de dados com as especificações solicitadas
+        const umlData = {
+            packages: [
+                { id: "Enums", name: "1. MÓDULO DE ENUMS (Enumerações)", x: 80, y: 80, width: 380, height: 280, color: "border-blue-500/20 bg-blue-500/[0.005]" },
+                { id: "Models", name: "2. MÓDULO DE MODELOS (Entidades DB)", x: 80, y: 440, width: 1120, height: 910, color: "border-emerald-500/20 bg-emerald-500/[0.005]" },
+                { id: "Services", name: "3. MÓDULO DE SERVIÇOS (Regras de Negócio)", x: 1260, y: 80, width: 1780, height: 450, color: "border-purple-500/20 bg-purple-500/[0.005]" },
+                { id: "Controllers", name: "4. MÓDULO DE CONTROLADORES (HTTP API)", x: 1260, y: 600, width: 1780, height: 750, color: "border-amber-500/20 bg-amber-500/[0.005]" },
+                { id: "Other", name: "5. OUTROS COMPONENTES (Middleware, Eventos, Listeners, Exports e Notificações)", x: 80, y: 1390, width: 2960, height: 750, color: "border-rose-500/20 bg-rose-500/[0.005]" }
+            ],
+            classes: [
+                // ENUMS
+                {
+                    id: "AttendanceStatus",
+                    name: "AttendanceStatus",
+                    type: "enum",
+                    package: "Enums",
+                    x: 120, y: 140, width: 300,
+                    attributes: [
+                        { name: "+ PRESENTE", type: "string" },
+                        { name: "+ AUSENTE", type: "string" },
+                        { name: "+ JUSTIFICADO", type: "string" }
+                    ],
+                    methods: [
+                        { name: "+ label()", type: "string" },
+                        { name: "+ color()", type: "string" }
+                    ]
+                },
+                // MODELS
+                {
+                    id: "Model",
+                    name: "Model (Laravel Base)",
+                    type: "abstract class",
+                    package: "Models",
+                    x: 460, y: 470, width: 280,
+                    attributes: [],
+                    methods: []
+                },
+                {
+                    id: "User",
+                    name: "User",
+                    type: "model",
+                    package: "Models",
+                    x: 120, y: 620, width: 280,
+                    attributes: [
+                        { name: "# name", type: "string" },
+                        { name: "# email", type: "string" },
+                        { name: "# password", type: "string" },
+                        { name: "# matricula", type: "string" },
+                        { name: "# tipo", type: "string" },
+                        { name: "# avatar", type: "string" },
+                        { name: "# current_xp", type: "integer" },
+                        { name: "# current_level", type: "integer" }
+                    ],
+                    methods: [
+                        { name: "+ grupos()", type: "BelongsToMany" },
+                        { name: "+ liderados()", type: "HasMany" },
+                        { name: "+ attendances()", type: "HasMany" },
+                        { name: "+ announcements()", type: "BelongsToMany" },
+                        { name: "+ pointsLedger()", type: "HasMany" }
+                    ]
+                },
+                {
+                    id: "Grupo",
+                    name: "Grupo",
+                    type: "model",
+                    package: "Models",
+                    x: 460, y: 620, width: 280,
+                    attributes: [
+                        { name: "# nome", type: "string" },
+                        { name: "# hackathon_id", type: "foreign_id" },
+                        { name: "# lider_id", type: "foreign_id" },
+                        { name: "# codigo", type: "string" },
+                        { name: "# imagem", type: "string" }
+                    ],
+                    methods: [
+                        { name: "+ hackathon()", type: "BelongsTo" },
+                        { name: "+ lider()", type: "BelongsTo" },
+                        { name: "+ membros()", type: "BelongsToMany" }
+                    ]
+                },
+                {
+                    id: "Hackathon",
+                    name: "Hackathon",
+                    type: "model",
+                    package: "Models",
+                    x: 800, y: 620, width: 280,
+                    attributes: [
+                        { name: "# nome", type: "string" },
+                        { name: "# descricao", type: "text" },
+                        { name: "# data_inicio", type: "dateTime" },
+                        { name: "# data_fim", type: "dateTime" },
+                        { name: "# banner", type: "string" },
+                        { name: "# status", type: "string" },
+                        { name: "# winner_group_id", type: "integer" },
+                        { name: "# finalized_at", type: "dateTime" }
+                    ],
+                    methods: [
+                        { name: "+ scopeActive()", type: "Builder" },
+                        { name: "+ scopeFinalized()", type: "Builder" },
+                        { name: "+ isFinalized()", type: "boolean" },
+                        { name: "+ isActive()", type: "boolean" }
+                    ]
+                },
+                {
+                    id: "AttendanceRecord",
+                    name: "AttendanceRecord",
+                    type: "model",
+                    package: "Models",
+                    x: 800, y: 920, width: 280,
+                    attributes: [
+                        { name: "# user_id", type: "foreign_id" },
+                        { name: "# hackathon_id", type: "foreign_id" },
+                        { name: "# photo_path", type: "string" },
+                        { name: "# status", type: "AttendanceStatus" },
+                        { name: "# admin_note", type: "text" }
+                    ],
+                    methods: [
+                        { name: "+ casts()", type: "array" }
+                    ]
+                },
+                {
+                    id: "GamificationEvent",
+                    name: "GamificationEvent",
+                    type: "model",
+                    package: "Models",
+                    x: 460, y: 1180, width: 280,
+                    attributes: [
+                        { name: "# key", type: "string" },
+                        { name: "# name", type: "string" },
+                        { name: "# points", type: "integer" },
+                        { name: "# icon", type: "string" },
+                        { name: "# description", type: "string" }
+                    ],
+                    methods: [
+                        { name: "+ findByKey(key)", type: "static" }
+                    ]
+                },
+                {
+                    id: "UserPointsLedger",
+                    name: "UserPointsLedger",
+                    type: "model",
+                    package: "Models",
+                    x: 460, y: 920, width: 280,
+                    attributes: [
+                        { name: "# user_id", type: "foreign_id" },
+                        { name: "# event_id", type: "foreign_id" },
+                        { name: "# points_amount", type: "integer" },
+                        { name: "# related_entity_type", type: "string" },
+                        { name: "# related_entity_id", type: "integer" },
+                        { name: "# notes", type: "text" },
+                        { name: "# created_at", type: "dateTime" }
+                    ],
+                    methods: [
+                        { name: "+ relatedEntity()", type: "MorphTo" }
+                    ]
+                },
+                {
+                    id: "Announcement",
+                    name: "Announcement",
+                    type: "model",
+                    package: "Models",
+                    x: 120, y: 920, width: 280,
+                    attributes: [
+                        { name: "# title", type: "string" },
+                        { name: "# body", type: "text" },
+                        { name: "# icon", type: "string" },
+                        { name: "# type", type: "string" },
+                        { name: "# category", type: "string" },
+                        { name: "# action_url", type: "string" },
+                        { name: "# expires_at", type: "dateTime" }
+                    ],
+                    methods: [
+                        { name: "+ scopeActive()", type: "Builder" },
+                        { name: "+ scopeUnreadBy(user)", type: "Builder" },
+                        { name: "+ isReadBy(user)", type: "boolean" },
+                        { name: "+ markAsReadBy(user)", type: "void" }
+                    ]
+                },
+
+                // SERVICES
+                {
+                    id: "GamificationService",
+                    name: "GamificationService",
+                    type: "service",
+                    package: "Services",
+                    x: 1320, y: 150, width: 360,
+                    attributes: [
+                        { name: "+ LEVEL_THRESHOLDS", type: "const array" }
+                    ],
+                    methods: [
+                        { name: "+ awardPoints(user, eventKey, entity, notes)", type: "UserPointsLedger" },
+                        { name: "+ calculateLevel(xp)", type: "integer" },
+                        { name: "+ getXpForLevel(level)", type: "integer" },
+                        { name: "+ getXpForNextLevel(level)", type: "integer" },
+                        { name: "+ getLevelProgress(xp, lvl)", type: "float" },
+                        { name: "+ getRanking(limit)", type: "Collection" },
+                        { name: "+ getUserRankPosition(user)", type: "integer" },
+                        { name: "+ recalculateUserStats(user)", type: "void" },
+                        { name: "+ getUserHistory(user, limit)", type: "Collection" }
+                    ]
+                },
+                {
+                    id: "NotificationService",
+                    name: "NotificationService",
+                    type: "service",
+                    package: "Services",
+                    x: 2560, y: 150, width: 340,
+                    attributes: [],
+                    methods: [
+                        { name: "+ getUserNotifications(user, unread, limit)", type: "Collection" },
+                        { name: "+ getUnreadCount(user)", type: "integer" },
+                        { name: "+ markAsRead(user, id)", type: "boolean" },
+                        { name: "+ markAllAsRead(user)", type: "void" },
+                        { name: "+ getNotificationsJson(user, cat)", type: "string" }
+                    ]
+                },
+
+                // CONTROLLERS
+                {
+                    id: "Controller",
+                    name: "Controller (Laravel Base)",
+                    type: "abstract class",
+                    package: "Controllers",
+                    x: 1980, y: 850, width: 260,
+                    attributes: [],
+                    methods: []
+                },
+                {
+                    id: "HackathonController",
+                    name: "HackathonController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 1300, y: 1040, width: 300,
+                    attributes: [
+                        { name: "- gamificationService", type: "GamificationService" }
+                    ],
+                    methods: [
+                        { name: "+ __construct(service)", type: "void" },
+                        { name: "+ index()", type: "Response" },
+                        { name: "+ alunoIndex()", type: "Response" },
+                        { name: "+ store(request)", type: "Redirect" },
+                        { name: "+ finalize(request, hackathon)", type: "Response" },
+                        { name: "+ update(req, hackathon)", type: "Redirect" },
+                        { name: "+ destroy(hackathon)", type: "Redirect" }
+                    ]
+                },
+                {
+                    id: "AttendanceController",
+                    name: "AttendanceController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 1300, y: 780, width: 280,
+                    attributes: [
+                        { name: "- gamificationService", type: "GamificationService" }
+                    ],
+                    methods: [
+                        { name: "+ create()", type: "Response" },
+                        { name: "+ store(request)", type: "Redirect" },
+                        { name: "+ index(hackathon)", type: "Response" },
+                        { name: "+ hackathonList()", type: "Response" },
+                        { name: "+ update(req, attendance)", type: "Response" }
+                    ]
+                },
+                {
+                    id: "GrupoController",
+                    name: "GrupoController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 2560, y: 1040, width: 300,
+                    attributes: [],
+                    methods: [
+                        { name: "+ index()", type: "Response" },
+                        { name: "+ store(request)", type: "Redirect" },
+                        { name: "+ join(request)", type: "Response" },
+                        { name: "+ update(request, grupo)", type: "Redirect" },
+                        { name: "+ destroy(grupo)", type: "Redirect" },
+                        { name: "+ removeMember(grupo, user)", type: "Response" },
+                        { name: "+ leave(grupo)", type: "Response" },
+                        { name: "+ professorIndex()", type: "Response" },
+                        { name: "+ professorDestroy(grupo)", type: "Redirect" },
+                        { name: "+ professorRemoveImage(grupo)", type: "Response" }
+                    ]
+                },
+                {
+                    id: "NotificationController",
+                    name: "NotificationController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 2560, y: 780, width: 280,
+                    attributes: [
+                        { name: "- notificationService", type: "NotificationService" }
+                    ],
+                    methods: [
+                        { name: "+ __construct(service)", type: "void" },
+                        { name: "+ index(request)", type: "Response" },
+                        { name: "+ markAsRead(request)", type: "Response" },
+                        { name: "+ markAllAsRead()", type: "Response" },
+                        { name: "+ unreadCount()", type: "integer" }
+                    ]
+                },
+                {
+                    id: "RankingController",
+                    name: "RankingController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 1640, y: 720, width: 260,
+                    attributes: [
+                        { name: "- gamificationService", type: "GamificationService" }
+                    ],
+                    methods: [
+                        { name: "+ __construct(service)", type: "void" },
+                        { name: "+ index()", type: "Response" }
+                    ]
+                },
+                {
+                    id: "UserController",
+                    name: "UserController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 2280, y: 700, width: 260,
+                    attributes: [],
+                    methods: [
+                        { name: "+ index()", type: "Response" },
+                        { name: "+ create()", type: "Response" },
+                        { name: "+ store(request)", type: "Redirect" },
+                        { name: "+ edit(user)", type: "Response" },
+                        { name: "+ update(req, user)", type: "Redirect" },
+                        { name: "+ destroy(user)", type: "Redirect" }
+                    ]
+                },
+                {
+                    id: "AuthController",
+                    name: "AuthController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 1980, y: 1100, width: 260,
+                    attributes: [],
+                    methods: [
+                        { name: "+ showLoginForm()", type: "Response" },
+                        { name: "+ showRegisterForm()", type: "Response" },
+                        { name: "+ login(request)", type: "Response" },
+                        { name: "+ register(request)", type: "Response" },
+                        { name: "+ logout()", type: "Redirect" }
+                    ]
+                },
+                {
+                    id: "ProfileController",
+                    name: "ProfileController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 2280, y: 1100, width: 260,
+                    attributes: [],
+                    methods: [
+                        { name: "+ edit()", type: "Response" },
+                        { name: "+ update(request)", type: "Redirect" }
+                    ]
+                },
+                {
+                    id: "DashboardController",
+                    name: "DashboardController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 1980, y: 630, width: 260,
+                    attributes: [],
+                    methods: [
+                        { name: "+ index()", type: "Response" }
+                    ]
+                },
+                {
+                    id: "ReportController",
+                    name: "ReportController",
+                    type: "controller",
+                    package: "Controllers",
+                    x: 1640, y: 1100, width: 260,
+                    attributes: [],
+                    methods: [
+                        { name: "+ index()", type: "Response" },
+                        { name: "+ export()", type: "Download" }
+                    ]
+                },
+
+                // OTHER COMPONENTS
+                {
+                    id: "CheckUserRole",
+                    name: "CheckUserRole",
+                    type: "middleware",
+                    package: "Other",
+                    x: 2100, y: 1450, width: 280,
+                    attributes: [],
+                    methods: [
+                        { name: "+ handle(request, next, role)", type: "Response" }
+                    ]
+                },
+                {
+                    id: "AnnouncementCreated",
+                    name: "AnnouncementCreated",
+                    type: "event",
+                    package: "Other",
+                    x: 2400, y: 1450, width: 280,
+                    attributes: [
+                        { name: "+ title", type: "string" },
+                        { name: "+ body", type: "string" },
+                        { name: "+ icon", type: "string" },
+                        { name: "+ type", type: "string" },
+                        { name: "+ category", type: "string" },
+                        { name: "+ actionUrl", type: "string" },
+                        { name: "+ expiresAt", type: "string" }
+                    ],
+                    methods: [
+                        { name: "+ __construct(...)", type: "void" }
+                    ]
+                },
+                {
+                    id: "DistributeAnnouncement",
+                    name: "DistributeAnnouncement",
+                    type: "listener",
+                    package: "Other",
+                    x: 2700, y: 1450, width: 280,
+                    attributes: [],
+                    methods: [
+                        { name: "+ handle(event)", type: "void" }
+                    ]
+                },
+                {
+                    id: "HackathonReportExport",
+                    name: "HackathonReportExport",
+                    type: "export",
+                    package: "Other",
+                    x: 2100, y: 1740, width: 280,
+                    attributes: [],
+                    methods: [
+                        { name: "+ collection()", type: "Collection" },
+                        { name: "+ headings()", type: "array" },
+                        { name: "+ map(row)", type: "array" },
+                        { name: "+ styles(sheet)", type: "array" }
+                    ]
+                },
+                {
+                    id: "Notification",
+                    name: "Notification (Laravel Base)",
+                    type: "abstract class",
+                    package: "Other",
+                    x: 920, y: 1450, width: 260,
+                    attributes: [],
+                    methods: []
+                },
+                // NOTIFICATIONS
+                {
+                    id: "GlobalAnnouncementNotification",
+                    name: "GlobalAnnouncementNotification",
+                    type: "notification",
+                    package: "Other",
+                    x: 120, y: 1740, width: 240,
+                    attributes: [],
+                    methods: [
+                        { name: "+ via(notifiable)", type: "array" },
+                        { name: "+ toDatabase(notifiable)", type: "array" }
+                    ]
+                },
+                {
+                    id: "GroupMediaRemovedNotification",
+                    name: "GroupMediaRemovedNotification",
+                    type: "notification",
+                    package: "Other",
+                    x: 390, y: 1740, width: 240,
+                    attributes: [],
+                    methods: [
+                        { name: "+ via(notifiable)", type: "array" },
+                        { name: "+ toDatabase(notifiable)", type: "array" }
+                    ]
+                },
+                {
+                    id: "GroupPhotoRemovedNotification",
+                    name: "GroupPhotoRemovedNotification",
+                    type: "notification",
+                    package: "Other",
+                    x: 660, y: 1740, width: 240,
+                    attributes: [],
+                    methods: [
+                        { name: "+ via(notifiable)", type: "array" },
+                        { name: "+ toDatabase(notifiable)", type: "array" }
+                    ]
+                },
+                {
+                    id: "HackathonEndedNotification",
+                    name: "HackathonEndedNotification",
+                    type: "notification",
+                    package: "Other",
+                    x: 930, y: 1740, width: 240,
+                    attributes: [],
+                    methods: [
+                        { name: "+ via(notifiable)", type: "array" },
+                        { name: "+ toDatabase(notifiable)", type: "array" }
+                    ]
+                },
+                {
+                    id: "NewHackathonNotification",
+                    name: "NewHackathonNotification",
+                    type: "notification",
+                    package: "Other",
+                    x: 1200, y: 1740, width: 240,
+                    attributes: [],
+                    methods: [
+                        { name: "+ via(notifiable)", type: "array" },
+                        { name: "+ toDatabase(notifiable)", type: "array" }
+                    ]
+                },
+                {
+                    id: "PresenceValidatedNotification",
+                    name: "PresenceValidatedNotification",
+                    type: "notification",
+                    package: "Other",
+                    x: 1470, y: 1740, width: 240,
+                    attributes: [],
+                    methods: [
+                        { name: "+ via(notifiable)", type: "array" },
+                        { name: "+ toDatabase(notifiable)", type: "array" }
+                    ]
+                },
+                {
+                    id: "XPAwardedNotification",
+                    name: "XPAwardedNotification",
+                    type: "notification",
+                    package: "Other",
+                    x: 1740, y: 1740, width: 240,
+                    attributes: [],
+                    methods: [
+                        { name: "+ via(notifiable)", type: "array" },
+                        { name: "+ toDatabase(notifiable)", type: "array" }
+                    ]
+                }
+            ],
+            relations: [
+                // Heranças nativas (Model Laravel)
+                { from: "Model", to: "User", type: "generalization" },
+                { from: "Model", to: "Grupo", type: "generalization" },
+                { from: "Model", to: "Hackathon", type: "generalization" },
+                { from: "Model", to: "AttendanceRecord", type: "generalization" },
+                { from: "Model", to: "GamificationEvent", type: "generalization" },
+                { from: "Model", to: "UserPointsLedger", type: "generalization" },
+                { from: "Model", to: "Announcement", type: "generalization" },
+
+                // Heranças nativas (Controller Laravel)
+                { from: "Controller", to: "HackathonController", type: "generalization" },
+                { from: "Controller", to: "AttendanceController", type: "generalization" },
+                { from: "Controller", to: "NotificationController", type: "generalization" },
+                { from: "Controller", to: "RankingController", type: "generalization" },
+                { from: "Controller", to: "GrupoController", type: "generalization" },
+                { from: "Controller", to: "UserController", type: "generalization" },
+                { from: "Controller", to: "AuthController", type: "generalization" },
+                { from: "Controller", to: "ProfileController", type: "generalization" },
+                { from: "Controller", to: "DashboardController", type: "generalization" },
+                { from: "Controller", to: "ReportController", type: "generalization" },
+
+                // Heranças nativas (Notification Laravel)
+                { from: "Notification", to: "GlobalAnnouncementNotification", type: "generalization" },
+                { from: "Notification", to: "GroupMediaRemovedNotification", type: "generalization" },
+                { from: "Notification", to: "GroupPhotoRemovedNotification", type: "generalization" },
+                { from: "Notification", to: "HackathonEndedNotification", type: "generalization" },
+                { from: "Notification", to: "NewHackathonNotification", type: "generalization" },
+                { from: "Notification", to: "PresenceValidatedNotification", type: "generalization" },
+                { from: "Notification", to: "XPAwardedNotification", type: "generalization" },
+
+                // Relacionamentos e Associações de Bancos de Dados
+                { from: "User", to: "Grupo", type: "association", labelFrom: "1", labelTo: "*", desc: "membro" },
+                { from: "User", to: "Grupo", type: "association", labelFrom: "1", labelTo: "0..*", desc: "lider_id" },
+                { from: "User", to: "AttendanceRecord", type: "association", labelFrom: "1", labelTo: "*", desc: "presenças" },
+                { from: "User", to: "Announcement", type: "association", labelFrom: "*", labelTo: "*", desc: "leitores" },
+                { from: "User", to: "UserPointsLedger", type: "association", labelFrom: "1", labelTo: "*", desc: "transações" },
+
+                { from: "Grupo", to: "Hackathon", type: "association", labelFrom: "*", labelTo: "1", desc: "inscrito" },
+                { from: "Hackathon", to: "Grupo", type: "association", labelFrom: "1", labelTo: "0..1", desc: "vencedor_id" },
+                { from: "Hackathon", to: "AttendanceRecord", type: "association", labelFrom: "1", labelTo: "*", desc: "sessão" },
+                { from: "GamificationEvent", to: "UserPointsLedger", type: "association", labelFrom: "1", labelTo: "*", desc: "gatilho" },
+
+                // Injeções de Dependência de Serviços nos Controllers (Linhas Tracejadas)
+                { from: "HackathonController", to: "GamificationService", type: "dependency", desc: "injeta" },
+                { from: "AttendanceController", to: "GamificationService", type: "dependency", desc: "injeta" },
+                { from: "RankingController", to: "GamificationService", type: "dependency", desc: "injeta" },
+                { from: "NotificationController", to: "NotificationService", type: "dependency", desc: "injeta" },
+
+                // Outros componentes
+                { from: "DistributeAnnouncement", to: "AnnouncementCreated", type: "dependency", desc: "escuta" }
+            ]
+        };
+
+        // Configurações de Escala e Zoom otimizados para encaixar de cara
+        let zoomScale = 0.5;
+        let panX = 60;
+        let panY = 40;
+        let isDraggingWorkspace = false;
+        let startX, startY;
+        let selectedClassId = null;
+        let dragNodeId = null;
+        let nodeOffset = { x: 0, y: 0 };
+
+        const workspace = document.getElementById('diagram-workspace');
+        const canvasContainer = document.getElementById('canvas-container');
+        const svgConnections = document.getElementById('svg-connections');
+
+        window.onload = function () {
+            lucide.createIcons();
+            initWorkbench();
+        };
+
+        // Inicialização do Canvas e Eventos de Manipulação
+        function initWorkbench() {
+            renderPackages();
+            renderClasses();
+            updateWorkspaceTransform();
+            setTimeout(redrawConnections, 100);
+
+            // Movimentação Global do Canvas (Pan) ao arrastar o fundo bege
+            canvasContainer.addEventListener('mousedown', (e) => {
+                if (e.target.closest('.class-node') || e.target.closest('button')) return;
+                isDraggingWorkspace = true;
+                startX = e.clientX - panX;
+                startY = e.clientY - panY;
+                canvasContainer.style.cursor = 'grabbing';
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (isDraggingWorkspace) {
+                    panX = e.clientX - startX;
+                    panY = e.clientY - startY;
+                    updateWorkspaceTransform();
+                } else if (dragNodeId) {
+                    // Movimentação Dinâmica das Classes
+                    const node = document.getElementById(`class-${dragNodeId}`);
+                    const workspaceRect = workspace.getBoundingClientRect();
+
+                    const newX = Math.round((e.clientX - workspaceRect.left - nodeOffset.x) / zoomScale);
+                    const newY = Math.round((e.clientY - workspaceRect.top - nodeOffset.y) / zoomScale);
+
+                    node.style.left = `${newX}px`;
+                    node.style.top = `${newY}px`;
+
+                    const classObj = umlData.classes.find(c => c.id === dragNodeId);
+                    if (classObj) {
+                        classObj.x = newX;
+                        classObj.y = newY;
+                    }
+                    redrawConnections();
+                }
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDraggingWorkspace = false;
+                dragNodeId = null;
+                canvasContainer.style.cursor = 'default';
+            });
+
+            // Zoom suave com a roda do mouse
+            canvasContainer.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.05 : -0.05;
+                changeZoom(delta);
+            }, { passive: false });
+        }
+
+        // Renderização dos contornos de pacotes/módulos
+        function renderPackages() {
+            const container = document.getElementById('package-containers');
+            container.innerHTML = '';
+            umlData.packages.forEach(pkg => {
+                const pkgDiv = document.createElement('div');
+                pkgDiv.id = `package-${pkg.id}`;
+                pkgDiv.className = `absolute border border-dashed rounded-xl pointer-events-none transition-all ${pkg.color}`;
+                pkgDiv.style.left = `${pkg.x}px`;
+                pkgDiv.style.top = `${pkg.y}px`;
+                pkgDiv.style.width = `${pkg.width}px`;
+                pkgDiv.style.height = `${pkg.height}px`;
+                container.appendChild(pkgDiv);
+            });
+        }
+
+        // Renderização clássica e profissional de diagramas UML com divisórias estruturadas
+        function renderClasses() {
+            const container = document.getElementById('class-nodes');
+            container.innerHTML = '';
+
+            umlData.classes.forEach(c => {
+                const classDiv = document.createElement('div');
+                classDiv.id = `class-${c.id}`;
+                classDiv.className = `absolute select-none uml-bg-card border-2 uml-border-burgundy rounded shadow-md class-node z-20 hover:shadow-lg transition-shadow duration-150`;
+                classDiv.style.left = `${c.x}px`;
+                classDiv.style.top = `${c.y}px`;
+                classDiv.style.width = `${c.width || 280}px`;
+                classDiv.setAttribute('data-id', c.id);
+
+                // Cabeçalho da Classe (Divisória 1)
+                let headerHtml = `
+            <div class="uml-bg-header border-b-2 uml-border-burgundy px-3 py-2 flex items-center justify-between draggable rounded-t">
+                <div class="flex flex-col text-left">
+                    <span class="text-[9px] font-bold uppercase tracking-wider text-[#5C1D24]/70 leading-none">&lt;&lt;${c.type}&gt;&gt;</span>
+                    <span class="font-bold text-sm text-black font-code leading-normal">${c.name}</span>
+                </div>
+            </div>
+        `;
+
+                // Atributos (Divisória 2)
+                let attrsHtml = '';
+                if (c.attributes && c.attributes.length > 0) {
+                    attrsHtml = `
+                <div class="px-3 py-2 border-b-2 uml-border-burgundy text-left font-code text-[11px] text-black space-y-1 bg-white/40">
+                    ${c.attributes.map(attr => `<div>${escapeHtml(attr.name)}: <span class="text-[#5C1D24] font-semibold">${escapeHtml(attr.type)}</span></div>`).join('')}
+                </div>
+            `;
+                } else {
+                    attrsHtml = `
+                <div class="px-3 py-1 border-b-2 uml-border-burgundy text-left font-code text-[10px] text-gray-400 italic bg-white/20">
+                    // Sem atributos
+                </div>
+            `;
+                }
+
+                // Métodos (Divisória 3)
+                let methodsHtml = '';
+                if (c.methods && c.methods.length > 0) {
+                    methodsHtml = `
+                <div class="px-3 py-2 text-left font-code text-[11px] text-black space-y-1 bg-white/40 rounded-b">
+                    ${c.methods.map(method => `<div>${escapeHtml(method.name)}: <span class="text-emerald-800 font-semibold">${escapeHtml(method.type)}</span></div>`).join('')}
+                </div>
+            `;
+                } else {
+                    methodsHtml = `
+                <div class="px-3 py-1 text-left font-code text-[10px] text-gray-400 italic bg-white/20 rounded-b">
+                    // Sem métodos
+                </div>
+            `;
+                }
+
+                classDiv.innerHTML = `${headerHtml}${attrsHtml}${methodsHtml}`;
+                container.appendChild(classDiv);
+
+                // Captura do Arraste pelo Cabeçalho da Classe
+                const headerEl = classDiv.querySelector('.draggable');
+                headerEl.addEventListener('mousedown', (e) => {
+                    dragNodeId = c.id;
+                    selectClass(c.id);
+                    const rect = classDiv.getBoundingClientRect();
+                    nodeOffset.x = e.clientX - rect.left;
+                    nodeOffset.y = e.clientY - rect.top;
+                    e.stopPropagation();
+                });
+
+                classDiv.addEventListener('click', (e) => {
+                    selectClass(c.id);
+                });
+            });
+            lucide.createIcons();
+        }
+
+        // Renderização matemática de linhas, flechas e multiplicidades UML
+        function redrawConnections() {
+            const svg = document.getElementById('svg-connections');
+            const paths = svg.querySelectorAll('path, text, g');
+            paths.forEach(p => p.remove());
+
+            umlData.relations.forEach(rel => {
+                let fromId = rel.from;
+                let toId = rel.to;
+                if (rel.type === 'generalization') {
+                    fromId = rel.to;
+                    toId = rel.from;
+                }
+                const fromEl = document.getElementById(`class-${fromId}`);
+                const toEl = document.getElementById(`class-${toId}`);
+                if (!fromEl || !toEl) return;
+
+                // Dimensões do ponto de origem e destino
+                const x1 = parseFloat(fromEl.style.left);
+                const y1 = parseFloat(fromEl.style.top);
+                const w1 = fromEl.offsetWidth;
+                const h1 = fromEl.offsetHeight;
+
+                const x2 = parseFloat(toEl.style.left);
+                const y2 = parseFloat(toEl.style.top);
+                const w2 = toEl.offsetWidth;
+                const h2 = toEl.offsetHeight;
+
+                // Centros geométricos de cada bloco
+                const cx1 = x1 + w1 / 2;
+                const cy1 = y1 + h1 / 2;
+                const cx2 = x2 + w2 / 2;
+                const cy2 = y2 + h2 / 2;
+
+                let sx, sy, tx, ty;
+                const dx = cx2 - cx1;
+                const dy = cy2 - cy1;
+
+                // Heurística de acoplamento de bordas UML clássico
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    if (dx > 0) {
+                        sx = x1 + w1; sy = cy1;
+                        tx = x2; ty = cy2;
+                    } else {
+                        sx = x1; sy = cy1;
+                        tx = x2 + w2; ty = cy2;
+                    }
+                } else {
+                    if (dy > 0) {
+                        sx = cx1; sy = y1 + h1;
+                        tx = cx2; ty = y2;
+                    } else {
+                        sx = cx1; sy = y1;
+                        tx = cx2; ty = y2 + h2;
+                    }
+                }
+
+                // Desenha curva bézier profissional
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                let d = '';
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    const midX = (sx + tx) / 2;
+                    d = `M ${sx} ${sy} H ${midX} V ${ty} H ${tx}`;
+                } else {
+                    const midY = (sy + ty) / 2;
+                    d = `M ${sx} ${sy} V ${midY} H ${tx} V ${ty}`;
+                }
+
+                path.setAttribute('d', d);
+                path.setAttribute('fill', 'none');
+
+                // Destaca conexões associadas ao nó selecionado
+                const isHighlighted = (selectedClassId === rel.from || selectedClassId === rel.to);
+                const isAnyClassSelected = selectedClassId !== null;
+
+                if (isHighlighted) {
+                    path.setAttribute('stroke', '#B32D3B');
+                    path.setAttribute('stroke-width', '2.5');
+                } else {
+                    path.setAttribute('stroke', '#5C1D24');
+                    path.setAttribute('stroke-width', '1.5');
+                    if (isAnyClassSelected) {
+                        path.setAttribute('opacity', '0.15');
+                    }
+                }
+
+                // Tipo de pontas e tracejamento UML
+                if (rel.type === 'generalization') {
+                    path.setAttribute('marker-end', 'url(#generalization)');
+                } else if (rel.type === 'dependency') {
+                    path.setAttribute('stroke-dasharray', '6,6');
+                    path.setAttribute('marker-end', 'url(#dependency)');
+                } else {
+                    path.setAttribute('marker-end', 'url(#association)');
+                }
+
+                svg.appendChild(path);
+
+                // Textos descritivos e multiplicidades de conexões
+                if (!isAnyClassSelected || isHighlighted) {
+                    if (rel.labelFrom && rel.labelTo) {
+                        drawTextLabel(sx, sy, rel.labelFrom, dx > 0 ? 15 : -15, dy > 0 ? 12 : -12, isHighlighted);
+                        drawTextLabel(tx, ty, rel.labelTo, dx > 0 ? -15 : 15, dy > 0 ? -12 : 12, isHighlighted);
+                    }
+                    if (rel.desc) {
+                        const midX = (sx + tx) / 2;
+                        const midY = (sy + ty) / 2;
+                        drawTextLabel(midX, midY, rel.desc, 0, -8, isHighlighted, true);
+                    }
+                }
+            });
+        }
+
+        function drawTextLabel(x, y, text, offsetX, offsetY, isHighlighted, isCenter = false) {
+            const svg = document.getElementById('svg-connections');
+            const textEl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            textEl.setAttribute('x', x + offsetX);
+            textEl.setAttribute('y', y + offsetY);
+            textEl.setAttribute('font-family', 'Fira Code, monospace');
+            textEl.setAttribute('font-size', '9px');
+            textEl.setAttribute('font-weight', '600');
+            textEl.setAttribute('fill', isHighlighted ? '#B32D3B' : '#5C1D24');
+            if (isCenter) {
+                textEl.setAttribute('text-anchor', 'middle');
+            }
+            textEl.textContent = text;
+            svg.appendChild(textEl);
+        }
+
+        // Controle de Zoom e Panorâmica
+        function changeZoom(factor) {
+            zoomScale = Math.min(Math.max(zoomScale + factor, 0.15), 1.8);
+            updateWorkspaceTransform();
+            document.getElementById('zoomLabel').textContent = `${Math.round(zoomScale * 100)}%`;
+            redrawConnections();
+        }
+
+        function updateWorkspaceTransform() {
+            workspace.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
+        }
+
+        function resetZoomAndPan() {
+            zoomScale = 0.5;
+            panX = 60;
+            panY = 40;
+            updateWorkspaceTransform();
+            document.getElementById('zoomLabel').textContent = "50%";
+            redrawConnections();
+        }
+
+        // Seleção e realce de classes no clique
+        function selectClass(classId) {
+            if (selectedClassId === classId) {
+                // Se clicar na já selecionada, desmarca tudo
+                selectedClassId = null;
+            } else {
+                selectedClassId = classId;
+            }
+
+            const nodes = document.querySelectorAll('.class-node');
+            nodes.forEach(node => {
+                const nodeId = node.getAttribute('data-id');
+                if (selectedClassId === null) {
+                    node.classList.remove('ring-4', 'ring-[#B32D3B]');
+                    node.style.opacity = '1';
+                } else if (nodeId === selectedClassId) {
+                    node.classList.add('ring-4', 'ring-[#B32D3B]');
+                    node.style.opacity = '1';
+                } else {
+                    node.classList.remove('ring-4', 'ring-[#B32D3B]');
+                    node.style.opacity = '0.35';
+                }
+            });
+
+            redrawConnections();
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+    </script>
+</body>
+
+</html>
